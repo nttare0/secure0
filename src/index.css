@@ -1,0 +1,380 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ─── Design Tokens ─────────────────────────────────────────────────────────── */
+:root {
+  /* Light theme (default) */
+  --vc-bg-0: #ffffff;
+  --vc-bg-1: #f8f9fa;
+  --vc-bg-2: #f1f3f5;
+  --vc-bg-3: #e9ecef;
+
+  --vc-surface: #ffffff;
+  --vc-surface-hover: #f1f3f5;
+  --vc-surface-active: #e9ecef;
+
+  --vc-border-1: #e9ecef;
+  --vc-border-2: #dee2e6;
+  --vc-border-3: #ced4da;
+  --vc-border-4: #adb5bd;
+
+  --vc-text-1: #212529;
+  --vc-text-2: #495057;
+  --vc-text-3: #6c757d;
+  --vc-text-4: #adb5bd;
+
+  /* Accent colors - HSL tokens */
+  --vc-accent-h: 215;
+  --vc-accent-s: 45%;
+  --vc-accent-l: 25%;
+  --vc-accent: hsl(var(--vc-accent-h), var(--vc-accent-s), var(--vc-accent-l));
+  --vc-accent-light: hsl(var(--vc-accent-h), var(--vc-accent-s), 95%);
+  --vc-accent-foreground: #ffffff;
+
+  /* Destructive */
+  --vc-destructive-h: 0;
+  --vc-destructive-s: 72%;
+  --vc-destructive-l: 51%;
+  --vc-destructive: hsl(var(--vc-destructive-h), var(--vc-destructive-s), var(--vc-destructive-l));
+  --vc-destructive-bg: hsl(var(--vc-destructive-h), var(--vc-destructive-s), 97%);
+  --vc-destructive-border: hsl(var(--vc-destructive-h), var(--vc-destructive-s), 85%);
+
+  /* Success */
+  --vc-success-h: 142;
+  --vc-success-s: 71%;
+  --vc-success-l: 45%;
+  --vc-success: hsl(var(--vc-success-h), var(--vc-success-s), var(--vc-success-l));
+
+  /* Warning */
+  --vc-warning-h: 38;
+  --vc-warning-s: 92%;
+  --vc-warning-l: 50%;
+  --vc-warning: hsl(var(--vc-warning-h), var(--vc-warning-s), var(--vc-warning-l));
+
+  /* Info */
+  --vc-info-h: 199;
+  --vc-info-s: 89%;
+  --vc-info-l: 48%;
+  --vc-info: hsl(var(--vc-info-h), var(--vc-info-s), var(--vc-info-l));
+  --vc-info-bg: hsl(var(--vc-info-h), var(--vc-info-s), 95%);
+  --vc-info-text: hsl(var(--vc-info-h), var(--vc-info-s), 35%);
+
+  /* Sidebar */
+  --vc-sidebar-bg: #f8f9fa;
+  --vc-sidebar-border: #e9ecef;
+
+  /* Radius */
+  --vc-radius: 0.75rem;
+
+  /* Shadows */
+  --vc-shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  --vc-shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1);
+  --vc-shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1);
+}
+
+/* ─── Dark Theme ───────────────────────────────────────────────────────────── */
+.dark {
+  --vc-bg-0: #0a0a0a;
+  --vc-bg-1: #111111;
+  --vc-bg-2: #1a1a1a;
+  --vc-bg-3: #252525;
+
+  --vc-surface: #1a1a1a;
+  --vc-surface-hover: #252525;
+  --vc-surface-active: #333333;
+
+  --vc-border-1: #1f1f1f;
+  --vc-border-2: #2a2a2a;
+  --vc-border-3: #3a3a3a;
+  --vc-border-4: #555555;
+
+  --vc-text-1: #f1f1f1;
+  --vc-text-2: #a1a1a1;
+  --vc-text-3: #6c6c6c;
+  --vc-text-4: #444444;
+
+  /* Accent - lighter for dark mode */
+  --vc-accent-h: 40;
+  --vc-accent-s: 60%;
+  --vc-accent-l: 60%;
+  --vc-accent: hsl(var(--vc-accent-h), var(--vc-accent-s), var(--vc-accent-l));
+  --vc-accent-light: hsl(var(--vc-accent-h), var(--vc-accent-s), 15%);
+  --vc-accent-foreground: #0a0a0a;
+
+  /* Destructive dark */
+  --vc-destructive-bg: hsl(var(--vc-destructive-h), var(--vc-destructive-s), 12%);
+  --vc-destructive-border: hsl(var(--vc-destructive-h), var(--vc-destructive-s), 25%);
+  --vc-destructive: hsl(var(--vc-destructive-h), var(--vc-destructive-s), 60%);
+
+  /* Info dark */
+  --vc-info-bg: hsl(var(--vc-info-h), var(--vc-info-s), 12%);
+  --vc-info-text: hsl(var(--vc-info-h), var(--vc-info-s), 75%);
+
+  /* Sidebar */
+  --vc-sidebar-bg: #111111;
+  --vc-sidebar-border: #1f1f1f;
+
+  /* Shadows */
+  --vc-shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.3);
+  --vc-shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.4);
+  --vc-shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.5);
+}
+
+/* ─── Base Styles ──────────────────────────────────────────────────────────── */
+* { box-sizing: border-box; }
+html { font-size: 16px; }
+body {
+  margin: 0;
+  font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
+  background-color: var(--vc-bg-0);
+  color: var(--vc-text-1);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* ─── Scrollbar ────────────────────────────────────────────────────────────── */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: var(--vc-border-3);
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover { background: var(--vc-border-4); }
+
+/* ─── Utility Classes ──────────────────────────────────────────────────────── */
+.bg-0 { background-color: var(--vc-bg-0); }
+.bg-1 { background-color: var(--vc-bg-1); }
+.bg-2 { background-color: var(--vc-bg-2); }
+.bg-3 { background-color: var(--vc-bg-3); }
+
+.bg-surface { background-color: var(--vc-surface); }
+.bg-surface-hover { background-color: var(--vc-surface-hover); }
+.bg-sidebar { background-color: var(--vc-sidebar-bg); }
+
+.bg-accent { background-color: var(--vc-accent); }
+.bg-accent-light { background-color: var(--vc-accent-light); }
+.bg-destructive { background-color: var(--vc-destructive-bg); }
+.bg-success { background-color: hsl(var(--vc-success-h), var(--vc-success-s), 95%); }
+.dark .bg-success { background-color: hsl(var(--vc-success-h), var(--vc-success-s), 12%); }
+.bg-info { background-color: var(--vc-info-bg); }
+
+.border-1 { border-color: var(--vc-border-1); }
+.border-2 { border-color: var(--vc-border-2); }
+.border-3 { border-color: var(--vc-border-3); }
+.border-4 { border-color: var(--vc-border-4); }
+.border-accent { border-color: var(--vc-accent); }
+.border-destructive { border-color: var(--vc-destructive-border); }
+
+.text-1 { color: var(--vc-text-1); }
+.text-2 { color: var(--vc-text-2); }
+.text-3 { color: var(--vc-text-3); }
+.text-4 { color: var(--vc-text-4); }
+.text-accent { color: var(--vc-accent); }
+.text-accent-fg { color: var(--vc-accent-foreground); }
+.text-destructive { color: var(--vc-destructive); }
+.text-success { color: var(--vc-success); }
+.text-warning { color: var(--vc-warning); }
+.text-info { color: var(--vc-info-text); }
+
+/* ─── Animation Utilities ──────────────────────────────────────────────────── */
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes slideIn {
+  from { transform: translateY(8px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+@keyframes slideInRight {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+
+@keyframes bounce {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.animate-fadeIn { animation: fadeIn 0.2s ease-out; }
+.animate-slideIn { animation: slideIn 0.2s ease-out; }
+.animate-slideInRight { animation: slideInRight 0.3s ease-out; }
+.animate-pulse { animation: pulse 2s ease-in-out infinite; }
+.animate-bounce { animation: bounce 1s ease-in-out infinite; }
+.animate-spin { animation: spin 1s linear infinite; }
+
+/* ─── Message Bubble Styles ────────────────────────────────────────────────── */
+.message-bubble {
+  max-width: 72%;
+  padding: 0.625rem 0.875rem;
+  border-radius: calc(var(--vc-radius) * 0.75);
+  line-height: 1.45;
+  word-break: break-word;
+}
+
+.message-bubble-mine {
+  background-color: var(--vc-accent);
+  color: var(--vc-accent-foreground);
+  border-bottom-right-radius: 0.25rem;
+}
+
+.message-bubble-other {
+  background-color: var(--vc-bg-2);
+  border: 1px solid var(--vc-border-2);
+  border-bottom-left-radius: 0.25rem;
+}
+
+/* ─── Typing Indicator Animation ───────────────────────────────────────────── */
+.typing-dots span {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: var(--vc-text-3);
+  margin: 0 2px;
+  animation: bounce 1.4s ease-in-out infinite;
+}
+
+.typing-dots span:nth-child(1) { animation-delay: 0s; }
+.typing-dots span:nth-child(2) { animation-delay: 0.2s; }
+.typing-dots span:nth-child(3) { animation-delay: 0.4s; }
+
+/* ─── Call UI Styles ───────────────────────────────────────────────────────── */
+.call-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.85);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+}
+
+.call-video-container {
+  width: 100%;
+  max-width: 900px;
+  aspect-ratio: 16 / 9;
+  background: var(--vc-bg-2);
+  border-radius: var(--vc-radius);
+  overflow: hidden;
+}
+
+.call-controls {
+  display: flex;
+  gap: 1rem;
+  margin-top: 1.5rem;
+  justify-content: center;
+}
+
+/* ─── AI Panel Styles ──────────────────────────────────────────────────────── */
+.ai-panel {
+  width: 320px;
+  background: var(--vc-sidebar-bg);
+  border-left: 1px solid var(--vc-sidebar-border);
+  display: flex;
+  flex-direction: column;
+}
+
+.ai-message {
+  padding: 0.75rem 1rem;
+  border-radius: var(--vc-radius);
+  margin-bottom: 0.5rem;
+}
+
+.ai-message-user {
+  background: var(--vc-bg-2);
+  margin-left: 1rem;
+}
+
+.ai-message-assistant {
+  background: var(--vc-accent-light);
+  border: 1px solid var(--vc-border-2);
+}
+
+/* ─── Transition Utilities ────────────────────────────────────────────────── */
+.transition-colors {
+  transition-property: color, background-color, border-color;
+  transition-duration: 150ms;
+  transition-timing-function: ease-in-out;
+}
+
+.transition-opacity {
+  transition-property: opacity;
+  transition-duration: 150ms;
+  transition-timing-function: ease-in-out;
+}
+
+.transition-transform {
+  transition-property: transform;
+  transition-duration: 150ms;
+  transition-timing-function: ease-in-out;
+}
+
+.hover\\:bg-surface-hover:hover { background-color: var(--vc-surface-hover); }
+.hover\\:bg-3:hover { background-color: var(--vc-bg-3); }
+.hover\\:text-1:hover { color: var(--vc-text-1); }
+.hover\\:text-accent:hover { color: var(--vc-accent); }
+
+/* ─── Focus States ────────────────────────────────────────────────────────── */
+.focus\\:border-4:focus { border-color: var(--vc-border-4); }
+.focus\\:ring:focus {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(var(--vc-accent-h), 0.3);
+}
+
+/* ─── Attachment Preview ───────────────────────────────────────────────────── */
+.attachment-preview {
+  background: var(--vc-bg-2);
+  border: 1px solid var(--vc-border-2);
+  border-radius: calc(var(--vc-radius) * 0.5);
+  padding: 0.5rem;
+  margin-top: 0.5rem;
+  cursor: pointer;
+  transition: background-color 150ms;
+}
+
+.attachment-preview:hover {
+  background: var(--vc-bg-3);
+}
+
+.attachment-image {
+  max-width: 300px;
+  max-height: 200px;
+  border-radius: calc(var(--vc-radius) * 0.5);
+  object-fit: cover;
+}
+
+/* ─── Admin Stats Card ─────────────────────────────────────────────────────── */
+.stats-card {
+  background: var(--vc-surface);
+  border: 1px solid var(--vc-border-2);
+  border-radius: var(--vc-radius);
+  padding: 1.25rem;
+}
+
+.stats-value {
+  font-size: 2rem;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--vc-text-1);
+}
+
+.stats-label {
+  font-size: 0.75rem;
+  color: var(--vc-text-3);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
