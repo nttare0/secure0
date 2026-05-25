@@ -3,16 +3,23 @@
 const API_BASE = '/api';
 
 async function request(path, options = {}) {
-  const res = await fetch(`${API_BASE}${path}`, {
-    ...options,
-    headers: { 'Content-Type': 'application/json', ...options.headers },
-    credentials: 'include',
-  });
-  if (!res.ok) {
-    const error = await res.json().catch(() => ({}));
-    throw new Error(error.error || 'Request failed');
+  try {
+    const res = await fetch(`${API_BASE}${path}`, {
+      ...options,
+      headers: { 'Content-Type': 'application/json', ...options.headers },
+      credentials: 'include',
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data.error || `Request failed (${res.status})`);
+    }
+    return data;
+  } catch (err) {
+    if (err.message && !err.message.includes('fetch')) {
+      throw err;
+    }
+    throw new Error('Network error - is the server running?');
   }
-  return res.json();
 }
 
 export const api = {
@@ -46,7 +53,10 @@ export const api = {
       formData.append('file', file);
       if (roomId) formData.append('room_id', roomId);
       const res = await fetch(`${API_BASE}/uploads`, { method: 'POST', body: formData, credentials: 'include' });
-      if (!res.ok) throw new Error('Upload failed');
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || 'Upload failed');
+      }
       return res.json();
     },
     url: (id) => `/api/uploads/${id}`,
