@@ -1,9 +1,11 @@
 import { useState, useEffect, useRef } from 'react';
 import { api } from './lib/api';
+import { supabase } from './lib/supabase';
 import { fmtTime, initials, cn } from './lib/utils';
 
 export default function App() {
   const [user, setUser] = useState(null);
+  const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
   const [view, setView] = useState('auth');
   const [roomList, setRoomList] = useState([]);
@@ -16,8 +18,7 @@ export default function App() {
   const [showAIPanel, setShowAIPanel] = useState(false);
   const msgsEndRef = useRef(null);
   const fileInputRef = useRef(null);
-  const wsRef = useRef(null);
-  const [presence, setPresence] = useState(new Map());
+  const channelRef = useRef(null);
 
   useEffect(() => {
     const stored = localStorage.getItem('vaultchat-theme');
@@ -28,64 +29,54 @@ export default function App() {
       setTheme('dark');
       document.documentElement.classList.add('dark');
     }
-    checkAuth();
+
+    // Listen for auth changes
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+      (_event, session) => {
+        if (session?.user) {
+          setUser(session.user);
+          loadProfile(session.user.id);
+          setView('chat');
+        } else {
+          setUser(null);
+          setProfile(null);
+          setView('auth');
+        }
+        setLoading(false);
+      }
+    );
+
+    // Check existing session
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (session?.user) {
+        setUser(session.user);
+        loadProfile(session.user.id);
+        setView('chat');
+      }
+      setLoading(false);
+    });
+
+    return () => subscription.unsubscribe();
   }, []);
+
+  useEffect(() => {
+    if (profile && view === 'chat') {
+      loadRooms();
+      loadDmContacts();
+    }
+  }, [profile, view]);
 
   useEffect(() => {
     msgsEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [msgList]);
 
-  useEffect(() => {
-    if (!user || !activeRoom) return;
-    connectWS();
-    return () => { wsRef.current?.close(); };
-  }, [user, activeRoom]);
-
-  function connectWS() {
-    const wsUrl = `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/ws`;
-    const ws = new WebSocket(wsUrl);
-    wsRef.current = ws;
-
-    ws.onopen = () => {
-      ws.send(JSON.stringify({ type: 'auth', cookie: document.cookie }));
-    };
-
-    ws.onmessage = (e) => {
-      try {
-        const data = JSON.parse(e.data);
-        if (data.type === 'message' && data.room_id === activeRoom?.id) {
-          setMsgList(prev => prev.some(m => m.id === data.id) ? prev : [...prev, data]);
-        }
-        if (data.type === 'presence' && data.room_id === activeRoom?.id) {
-          setOnlineUsers(data.users || []);
-        }
-        if (data.type === 'typing' && data.room_id === activeRoom?.id) {
-          // Handle typing indicator briefly
-        }
-        if (data.type === 'dm' && activeDm && (data.sender_id === activeDm.id || data.recipient_id === activeDm.id)) {
-          setMsgList(prev => prev.some(m => m.id === data.id) ? prev : [...prev, data]);
-        }
-        if (data.type === 'dm_sent' && activeDm) {
-          setMsgList(prev => prev.some(m => m.id === data.id) ? prev : [...prev, data]);
-        }
-      } catch {}
-    };
-
-    ws.onclose = () => setTimeout(connectWS, 3000);
-  }
-
-  async function checkAuth() {
+  async function loadProfile(userId) {
     try {
-      const u = await api.auth.me();
-      setUser(u);
-      setView('chat');
-      await loadRooms();
-      await loadDmContacts();
+      const p = await api.auth.me();
+      setProfile(p);
     } catch {
-      setUser(null);
-      setView('auth');
+      setProfile(null);
     }
-    setLoading(false);
   }
 
   async function loadRooms() {
@@ -104,48 +95,70 @@ export default function App() {
   }
 
   async function selectRoom(room) {
+    // Unsubscribe from previous channel
+    if (channelRef.current) {
+      supabase.removeChannel(channelRef.current);
+    }
+
     setActiveRoom(room);
     setActiveDm(null);
     try {
-      const [msgs, members] = await Promise.all([api.messages.list(room.id), api.rooms.members(room.id)]);
+      const [msgs, members] = await Promise.all([
+        api.messages.list(room.id),
+        api.rooms.members(room.id),
+      ]);
       setMsgList(msgs || []);
       setOnlineUsers(members || []);
-      wsRef.current?.send(JSON.stringify({ type: 'join_room', room_id: room.id }));
-    } catch {
+
+      // Subscribe to real-time messages
+      const ch = api.messages.subscribe(room.id, (msg) => {
+        setMsgList(prev => prev.some(m => m.id === msg.id) ? prev : [...prev, msg]);
+      });
+      channelRef.current = ch;
+    } catch (err) {
+      console.error('Room select error:', err);
       setMsgList([]);
     }
   }
 
   async function selectDm(contact) {
+    if (channelRef.current) {
+      supabase.removeChannel(channelRef.current);
+    }
+
     setActiveDm(contact);
     setActiveRoom(null);
-    wsRef.current?.close();
     try {
       const msgs = await api.dms.conversation(contact.id);
       setMsgList(msgs || []);
-    } catch {
+
+      const ch = api.dms.subscribe(contact.id, (msg) => {
+        setMsgList(prev => prev.some(m => m.id === msg.id) ? prev : [...prev, msg]);
+      });
+      channelRef.current = ch;
+    } catch (err) {
+      console.error('DM select error:', err);
       setMsgList([]);
     }
   }
 
-  async function handleLogin(username, password) {
-    await api.auth.login(username, password);
-    await checkAuth();
+  async function handleLogin(email, password) {
+    await api.auth.login(email, password);
   }
 
-  async function handleRegister(username, password) {
-    await api.auth.register(username, password);
-    await checkAuth();
+  async function handleRegister(email, password, username) {
+    await api.auth.register(email, password, username);
   }
 
   async function handleLogout() {
+    if (channelRef.current) supabase.removeChannel(channelRef.current);
     await api.auth.logout();
     setUser(null);
+    setProfile(null);
     setView('auth');
     setActiveRoom(null);
     setActiveDm(null);
     setMsgList([]);
-    wsRef.current?.close();
   }
 
   async function handleCreateRoom(name) {
@@ -162,23 +175,14 @@ export default function App() {
 
   async function handleSend(content) {
     if (!content.trim()) return;
-    if (activeRoom) {
-      wsRef.current?.send(JSON.stringify({ type: 'chat_message', room_id: activeRoom.id, content }));
-    } else if (activeDm) {
-      wsRef.current?.send(JSON.stringify({ type: 'dm_message', recipient_id: activeDm.id, content }));
-    }
-  }
-
-  async function handleFileUpload(file) {
-    if (!file) return;
     try {
-      await api.uploads.upload(file, activeRoom?.id);
       if (activeRoom) {
-        const msgs = await api.messages.list(activeRoom.id);
-        setMsgList(msgs || []);
+        await api.messages.send(activeRoom.id, content);
+      } else if (activeDm) {
+        await api.dms.send(activeDm.id, content);
       }
     } catch (err) {
-      console.error('Upload failed:', err);
+      console.error('Send error:', err);
     }
   }
 
@@ -193,12 +197,12 @@ export default function App() {
 
   if (loading) return <div className="flex h-screen items-center justify-center bg-0 text-3">Loading...</div>;
   if (view === 'auth') return <AuthScreen onLogin={handleLogin} onRegister={handleRegister} />;
-  if (view === 'admin') return <AdminPanel user={user} onBack={() => setView('chat')} theme={theme} toggleTheme={toggleTheme} />;
+  if (view === 'admin') return <AdminPanel profile={profile} onBack={() => setView('chat')} theme={theme} toggleTheme={toggleTheme} />;
 
   return (
     <div className="flex h-screen bg-0">
       <Sidebar
-        user={user} rooms={roomList} dmContacts={dmContacts}
+        profile={profile} rooms={roomList} dmContacts={dmContacts}
         activeRoom={activeRoom} activeDm={activeDm}
         onSelectRoom={selectRoom} onSelectDm={selectDm}
         onCreateRoom={handleCreateRoom} onJoinRoom={handleJoinRoom}
@@ -211,8 +215,8 @@ export default function App() {
             <Header activeRoom={activeRoom} activeDm={activeDm} onlineUsers={onlineUsers} showAI={showAIPanel} onToggleAI={() => setShowAIPanel(p => !p)} />
             <div className="flex flex-1 min-h-0">
               <div className="flex-1 flex flex-col min-w-0">
-                <Messages messages={msgList} me={user} endRef={msgsEndRef} />
-                <Input onSend={handleSend} onFile={handleFileUpload} fileRef={fileInputRef} />
+                <Messages messages={msgList} me={profile} endRef={msgsEndRef} />
+                <Input onSend={handleSend} onFile={() => {}} fileRef={fileInputRef} />
               </div>
               {showAIPanel && <AIPanel onClose={() => setShowAIPanel(false)} />}
             </div>
@@ -225,6 +229,7 @@ export default function App() {
 
 function AuthScreen({ onLogin, onRegister }) {
   const [mode, setMode] = useState('login');
+  const [email, setEmail] = useState('');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -233,11 +238,12 @@ function AuthScreen({ onLogin, onRegister }) {
   async function submit(e) {
     e.preventDefault();
     setError('');
-    if (!username || password.length < 6) { setError('Username required, password 6+ chars'); return; }
+    if (!email || password.length < 6) { setError('Email required, password 6+ chars'); return; }
+    if (mode === 'register' && !username.trim()) { setError('Username required'); return; }
     setLoading(true);
     try {
-      if (mode === 'login') await onLogin(username, password);
-      else await onRegister(username, password);
+      if (mode === 'login') await onLogin(email, password);
+      else await onRegister(email, password, username);
     } catch (err) {
       setError(err.message);
     }
@@ -255,7 +261,10 @@ function AuthScreen({ onLogin, onRegister }) {
           <p className="text-xs text-3 mt-1">Encrypted team chat</p>
         </div>
         <form onSubmit={submit} className="flex flex-col gap-3">
-          <input value={username} onChange={e => setUsername(e.target.value)} placeholder="Username" className="w-full px-3 py-2 text-sm bg-2 border border-border3 rounded-lg text-1 outline-none focus:border-4" autoFocus />
+          <input value={email} onChange={e => setEmail(e.target.value)} type="email" placeholder="Email" className="w-full px-3 py-2 text-sm bg-2 border border-border3 rounded-lg text-1 outline-none focus:border-4" autoFocus />
+          {mode === 'register' && (
+            <input value={username} onChange={e => setUsername(e.target.value)} placeholder="Username" maxLength={24} className="w-full px-3 py-2 text-sm bg-2 border border-border3 rounded-lg text-1 outline-none focus:border-4" />
+          )}
           <input value={password} onChange={e => setPassword(e.target.value)} type="password" placeholder="Password" className="w-full px-3 py-2 text-sm bg-2 border border-border3 rounded-lg text-1 outline-none focus:border-4" />
           {error && <div className="text-xs text-destructive bg-destructive rounded px-3 py-2">{error}</div>}
           <button disabled={loading} className="w-full py-2 bg-accent text-accent-fg rounded-lg font-semibold hover:opacity-90 disabled:opacity-40">{loading ? 'Wait...' : mode === 'login' ? 'Sign in' : 'Sign up'}</button>
@@ -266,7 +275,7 @@ function AuthScreen({ onLogin, onRegister }) {
   );
 }
 
-function Sidebar({ user, rooms, dmContacts, activeRoom, activeDm, onSelectRoom, onSelectDm, onCreateRoom, onJoinRoom, onLogout, onAdmin, theme, toggleTheme }) {
+function Sidebar({ profile, rooms, dmContacts, activeRoom, activeDm, onSelectRoom, onSelectDm, onCreateRoom, onJoinRoom, onLogout, onAdmin, theme, toggleTheme }) {
   const [showCreate, setShowCreate] = useState(false);
   const [showJoin, setShowJoin] = useState(false);
   const [name, setName] = useState('');
@@ -278,8 +287,8 @@ function Sidebar({ user, rooms, dmContacts, activeRoom, activeDm, onSelectRoom, 
         <button onClick={toggleTheme} className="text-xs text-3 hover:text-1">{theme === 'dark' ? '☀' : '☾'}</button>
       </div>
       <div className="px-2 py-2 border-b border-border1 flex items-center gap-2">
-        <div className="w-6 h-6 rounded-full bg-info flex items-center justify-center text-[10px] text-info">{initials(user?.username)}</div>
-        <span className="text-xs text-2 truncate">{user?.username}</span>
+        <div className="w-6 h-6 rounded-full bg-info flex items-center justify-center text-[10px] text-info">{initials(profile?.username)}</div>
+        <span className="text-xs text-2 truncate">{profile?.username}</span>
       </div>
       <div className="flex-1 overflow-y-auto">
         <div className="px-2 pt-3 pb-1 text-[10px] text-3 uppercase font-semibold flex justify-between">
@@ -298,7 +307,7 @@ function Sidebar({ user, rooms, dmContacts, activeRoom, activeDm, onSelectRoom, 
         ))}
       </div>
       <div className="p-2 border-t border-border1 flex gap-1">
-        {user?.is_admin && <button onClick={onAdmin} className="flex-1 py-1.5 text-xs text-2 border border-border3 rounded hover:bg-3">Admin</button>}
+        {profile?.is_admin && <button onClick={onAdmin} className="flex-1 py-1.5 text-xs text-2 border border-border3 rounded hover:bg-3">Admin</button>}
         <button onClick={onLogout} className="flex-1 py-1.5 text-xs text-2 border border-border3 rounded hover:bg-destructive hover:text-1">Logout</button>
       </div>
       {showCreate && (
@@ -357,9 +366,6 @@ function Messages({ messages, me, endRef }) {
             <div className="text-[10px] text-3">{m.username || m.sender_name} · {fmtTime(m.created_at)}</div>
             <div className={cn('px-3 py-1.5 rounded-lg text-sm max-w-[70%] break-words', mine ? 'bg-accent text-accent-fg' : 'bg-2 border border-border2')}>
               {m.content}
-              {m.attachment_filename && (
-                <a href={`/api/uploads/${m.attachment_filename}`} target="_blank" className="block text-xs mt-1 underline opacity-70">📎 {m.attachment_original_name}</a>
-              )}
             </div>
           </div>
         );
@@ -382,36 +388,34 @@ function Input({ onSend, onFile, fileRef }) {
 }
 
 function AIPanel({ onClose }) {
-  const [msgs, setMsgs] = useState([]);
-  const [input, setInput] = useState('');
-
   return (
     <div className="w-64 bg-sidebar border-l border-sidebar-border flex flex-col animate-slideInRight">
       <div className="h-11 px-3 flex items-center justify-between border-b border-border2">
         <span className="text-sm font-medium text-1">VaultBot</span>
         <button onClick={onClose} className="text-2 hover:text-1">×</button>
       </div>
-      <div className="flex-1 overflow-y-auto p-2 flex flex-col gap-1.5">
-        <div className="text-xs text-3 p-2 bg-accent-light rounded">Hi! I'm VaultBot. Set GEMINI_API_KEY to enable AI features.</div>
-        {msgs.map((m, i) => <div key={i} className={cn('text-xs p-2 rounded', m.role === 'user' ? 'bg-2' : 'bg-accent-light')}>{m.text}</div>)}
-      </div>
-      <div className="p-2 border-t border-border2">
-        <input value={input} onChange={e => setInput(e.target.value)} placeholder="Ask..." className="w-full px-2 py-1.5 text-xs bg-2 border border-border3 rounded" disabled />
+      <div className="flex-1 overflow-y-auto p-2">
+        <div className="text-xs text-3 p-2 bg-accent-light rounded">Hi! I'm VaultBot. AI features coming soon.</div>
       </div>
     </div>
   );
 }
 
-function AdminPanel({ user, onBack, theme, toggleTheme }) {
+function AdminPanel({ profile, onBack, theme, toggleTheme }) {
   const [users, setUsers] = useState([]);
+  const [stats, setStats] = useState({ users: 0, rooms: 0, messages: 0 });
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    api.admin.users().then(setUsers).catch(() => {}).finally(() => setLoading(false));
-  }, []);
+    if (!profile?.is_admin) { onBack(); return; }
+    Promise.all([api.admin.users(), api.admin.stats()])
+      .then(([u, s]) => { setUsers(u); setStats(s); })
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, [profile?.is_admin]);
 
   if (loading) return <div className="flex h-screen items-center justify-center text-3">Loading...</div>;
-  if (!user?.is_admin) { onBack(); return null; }
+  if (!profile?.is_admin) { onBack(); return null; }
 
   return (
     <div className="flex h-screen">
@@ -426,13 +430,29 @@ function AdminPanel({ user, onBack, theme, toggleTheme }) {
         </div>
       </div>
       <div className="flex-1 p-6 overflow-y-auto">
-        <h2 className="text-lg font-semibold text-1 mb-4">Users ({users.length})</h2>
+        <h2 className="text-lg font-semibold text-1 mb-4">Dashboard</h2>
+        <div className="grid grid-cols-3 gap-4 mb-6">
+          {[
+            ['Users', stats.users],
+            ['Rooms', stats.rooms],
+            ['Messages', stats.messages],
+          ].map(([l, v]) => (
+            <div key={l} className="bg-1 border border-border2 rounded-lg p-4">
+              <div className="text-2xl font-bold text-1">{v}</div>
+              <div className="text-xs text-3">{l}</div>
+            </div>
+          ))}
+        </div>
+        <h3 className="text-base font-semibold text-1 mb-3">Users ({users.length})</h3>
         <div className="flex flex-col gap-2">
           {users.map(u => (
             <div key={u.id} className="flex items-center gap-3 px-3 py-2 bg-1 border border-border2 rounded">
               <div className="w-6 h-6 rounded-full bg-3 flex items-center justify-center text-[10px] text-2">{initials(u.username)}</div>
               <span className="flex-1 text-sm text-1">{u.username}</span>
               <span className="text-xs text-3">{u.is_admin ? 'admin' : 'user'}</span>
+              {!u.is_admin && (
+                <button onClick={async () => { await api.admin.updateUser(u.id, { is_admin: true }); setUsers(prev => prev.map(p => p.id === u.id ? { ...p, is_admin: true } : p)); }} className="text-xs text-accent hover:underline">promote</button>
+              )}
             </div>
           ))}
         </div>

@@ -7,13 +7,6 @@ export default defineConfig({
   resolve: {
     alias: { '@': path.resolve(__dirname, 'src') },
   },
-  server: {
-    port: 3000,
-    proxy: {
-      '/api': 'http://localhost:3001',
-      '/ws': { target: 'ws://localhost:3001', ws: true },
-    },
-  },
   build: {
     outDir: 'dist',
     emptyOutDir: true,
